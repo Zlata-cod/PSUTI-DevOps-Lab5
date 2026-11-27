@@ -34,19 +34,40 @@
     </div>
 
     <script>
-        // Используем точный путь из документации
         const URL = '/api/v1/events'; 
 
-        async function sendEvent(i) {
-            // Добавил все поля, которые могут потребоваться API
+        // Вспомогательная функция для получения ID (артист или место)
+        async function fetchFirstId(endpoint) {
+            try {
+                const res = await fetch(`/api/v1/${endpoint}?page_size=1`);
+                if (!res.ok) return null;
+                const json = await res.json();
+                return json.data && json.data.length > 0 ? json.data[0].id : null;
+            } catch (e) {
+                return null;
+            }
+        }
+
+        async function sendEvent(i, artistId, venueId) {
+            // Если не удалось получить ID, используем заглушку (UUID)
+            const finalArtistId = artistId || "00000000-0000-0000-0000-000000000000";
+            const finalVenueId = venueId || "00000000-0000-0000-0000-000000000000";
+
+            const startDate = new Date();
+            const endDate = new Date(startDate.getTime() + 3600000); // +1 час
+
             const data = {
-                name: "Событие " + i,
-                description: "Тестовое описание " + i,
-                date: new Date().toISOString(),
-                latitude: 55.7887,   // Координаты Казани
-                longitude: 49.1221,
-                venue_id: 1,         // Ссылка на место проведения
-                is_free: true
+                title: "Нагрузочное событие " + i,
+                description: "Описание события " + i,
+                artist_id: finalArtistId,
+                venue_id: finalVenueId,
+                genre_code: "concert", // Из допустимых списков
+                starts_at: startDate.toISOString(),
+                ends_at: endDate.toISOString(),
+                price_rub: 1000,
+                age_rating: 18,
+                ticket_quota: 100,
+                status: "published"
             };
 
             const res = await fetch(URL, {
@@ -56,9 +77,8 @@
             });
             
             if (!res.ok) {
-                // Если ошибка, читаем, что именно хочет сервер
                 const errText = await res.text();
-                throw new Error(`Код ${res.status}: ${errText.substring(0, 60)}`);
+                throw new Error(`Код ${res.status}: ${errText.substring(0, 100)}`);
             }
         }
 
@@ -70,7 +90,15 @@
 
             btn.disabled = true;
             document.getElementById('results').style.display = 'none';
-            log.innerHTML = "Начали...<br>";
+            log.innerHTML = "Получаем ID артиста и места...<br>";
+
+            // 1. Получаем ID артиста и места один раз перед тестом
+            const artistId = await fetchFirstId('artists');
+            const venueId = await fetchFirstId('venues');
+            
+            log.innerHTML += `Артист ID: ${artistId || 'не найден (используем заглушку)'}<br>`;
+            log.innerHTML += `Место ID: ${venueId || 'не найден (используем заглушку)'}<br>`;
+            log.innerHTML += "Начали...<br>";
 
             let ok = 0, err = 0, errsList = [];
             const startTime = performance.now();
@@ -81,7 +109,7 @@
 
                 for (let j = 0; j < size; j++) {
                     promises.push(
-                        sendEvent(i + j)
+                        sendEvent(i + j, artistId, venueId)
                         .then(() => ok++)
                         .catch(e => { err++; errsList.push(e.message); })
                     );
@@ -100,7 +128,7 @@
             document.getElementById('errors').innerText = err;
 
             if (err > 0) {
-                document.getElementById('errorList').innerText = "Примеры ошибок: " + errsList.slice(0,3).join(' | ');
+                document.getElementById('errorList').innerText = "Примеры ошибок: " + errsList.slice(0, 2).join(' | ');
             }
 
             document.getElementById('results').style.display = 'block';
