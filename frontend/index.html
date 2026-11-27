@@ -39,9 +39,10 @@
 
         async function sendEvent(i) {
             const data = {
-                title: "Событие " + i,
-                description: "Тест"
-            };
+    name: "Событие " + i,
+    description: "Тест",
+    start_date: new Date().toISOString()
+};
 
             const res = await fetch(URL, {
                 method: 'POST',
