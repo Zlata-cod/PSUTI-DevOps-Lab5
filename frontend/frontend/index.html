@@ -34,18 +34,16 @@
     </div>
 
     <script>
-        // Если бэкенд работает на другом порту, поменяйте 8080
+       
         const URL = 'http://localhost:8080/events'; 
 
         async function sendEvent(i) {
-            // ВАЖНО: Если бэкенд требует другие поля, поменяйте их здесь.
-            // Обычно для событий нужны name, description, date, location.
-            const data = {
-                name: "Событие " + i,
-                description: "Тест",
-                date: new Date().toISOString(),
-                location: "Казань"
-            };
+            
+           const data = {
+    title: "Событие " + i,
+    description: "Тест"
+};
+    
 
             const res = await fetch(URL, {
                 method: 'POST',
