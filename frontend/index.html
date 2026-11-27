@@ -34,11 +34,10 @@
     </div>
 
     <script>
-        // Если бэкенд работает на другом порту, поменяйте 8080
-        const URL = 'http://backend:8080/events'; 
+        // Теперь мы обращаемся к нашему же серверу по пути /api/events
+        const URL = '/api/events'; 
 
         async function sendEvent(i) {
-            // ВАЖНО: Если бэкенд требует другие поля, поменяйте их здесь.
             const data = {
                 title: "Событие " + i,
                 description: "Тест"
@@ -85,7 +84,7 @@
             const timeSec = (endTime - startTime) / 1000;
 
             document.getElementById('time').innerText = timeSec.toFixed(2);
-            document.getElementById('speed').innerText = (ok / timeSec).toFixed(2);
+            document.getElementById('speed').innerText = (timeSec > 0 ? (ok / timeSec).toFixed(2) : 0);
             document.getElementById('success').innerText = ok;
             document.getElementById('errors').innerText = err;
 
