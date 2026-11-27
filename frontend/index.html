@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>Тест создания событий</title>
+    <style>
+        body { font-family: Arial; max-width: 600px; margin: 20px auto; padding: 10px; }
+        input { width: 100%; padding: 8px; margin-bottom: 10px; box-sizing: border-box; }
+        button { background: green; color: white; padding: 10px; width: 100%; border: none; cursor: pointer; }
+        button:disabled { background: gray; }
+        .result-box { margin-top: 20px; padding: 15px; background: #f0f0f0; display: none; }
+        #log { background: black; color: lime; padding: 10px; height: 150px; overflow-y: auto; margin-top: 15px; font-family: monospace; }
+    </style>
+</head>
+<body>
+    <h2>Нагрузочный тест (Вариант 18)</h2>
+
+    <label>Общее количество записей:</label>
+    <input type="number" id="total" value="50">
+
+    <label>Размер пакета:</label>
+    <input type="number" id="batch" value="10">
+
+    <button id="startBtn" onclick="start()">Запустить тест</button>
+
+    <div id="log">Ожидание запуска...</div>
+
+    <div id="results" class="result-box">
+        <p>Время: <b id="time">0</b> сек</p>
+        <p>Скорость: <b id="speed">0</b> соб/сек</p>
+        <p>Успешно создано: <b id="success" style="color:green">0</b></p>
+        <p>Ошибок: <b id="errors" style="color:red">0</b></p>
+        <div id="errorList" style="font-size: 12px; color: red;"></div>
+    </div>
+
+    <script>
+        // Если бэкенд работает на другом порту, поменяйте 8080
+        const URL = 'http://localhost:8080/events'; 
+
+        async function sendEvent(i) {
+            // ВАЖНО: Если бэкенд требует другие поля, поменяйте их здесь.
+            const data = {
+                title: "Событие " + i,
+                description: "Тест"
+            };
+
+            const res = await fetch(URL, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(data)
+            });
+            if (!res.ok) throw new Error("Код " + res.status);
+        }
+
+        async function start() {
+            const total = parseInt(document.getElementById('total').value);
+            const batch = parseInt(document.getElementById('batch').value);
+            const btn = document.getElementById('startBtn');
+            const log = document.getElementById('log');
+
+            btn.disabled = true;
+            document.getElementById('results').style.display = 'none';
+            log.innerHTML = "Начали...<br>";
+
+            let ok = 0, err = 0, errsList = [];
+            const startTime = performance.now();
+
+            for (let i = 0; i < total; i += batch) {
+                let promises = [];
+                let size = Math.min(batch, total - i);
+
+                for (let j = 0; j < size; j++) {
+                    promises.push(
+                        sendEvent(i + j)
+                        .then(() => ok++)
+                        .catch(e => { err++; errsList.push(e.message); })
+                    );
+                }
+                await Promise.all(promises);
+                log.innerHTML += `Отправлено: ${i + size} из ${total}<br>`;
+                log.scrollTop = log.scrollHeight;
+            }
+
+            const endTime = performance.now();
+            const timeSec = (endTime - startTime) / 1000;
+
+            document.getElementById('time').innerText = timeSec.toFixed(2);
+            document.getElementById('speed').innerText = (ok / timeSec).toFixed(2);
+            document.getElementById('success').innerText = ok;
+            document.getElementById('errors').innerText = err;
+
+            if (err > 0) {
+                document.getElementById('errorList').innerText = "Примеры ошибок: " + errsList.slice(0,3).join(', ');
+            }
+
+            document.getElementById('results').style.display = 'block';
+            log.innerHTML += "Тест завершен!";
+            btn.disabled = false;
+        }
+    </script>
+</body>
+</html>
