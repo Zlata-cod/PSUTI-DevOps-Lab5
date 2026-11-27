@@ -34,8 +34,8 @@
     </div>
 
     <script>
-        // Теперь мы обращаемся к нашему же серверу по пути /api/events
-       const URL = '/event' 
+        // Теперь мы используем точный путь из документации
+        const URL = '/api/v1/events'; 
 
         async function sendEvent(i) {
             const data = {
@@ -48,7 +48,11 @@
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(data)
             });
-            if (!res.ok) throw new Error("Код " + res.status);
+            if (!res.ok) {
+                // Попробуем прочитать текст ошибки от сервера
+                const errText = await res.text();
+                throw new Error(`Код ${res.status}: ${errText.substring(0, 50)}`);
+            }
         }
 
         async function start() {
@@ -89,7 +93,7 @@
             document.getElementById('errors').innerText = err;
 
             if (err > 0) {
-                document.getElementById('errorList').innerText = "Примеры ошибок: " + errsList.slice(0,3).join(', ');
+                document.getElementById('errorList').innerText = "Примеры ошибок: " + errsList.slice(0,3).join(' | ');
             }
 
             document.getElementById('results').style.display = 'block';
