@@ -34,25 +34,31 @@
     </div>
 
     <script>
-        // Теперь мы используем точный путь из документации
+        // Используем точный путь из документации
         const URL = '/api/v1/events'; 
 
         async function sendEvent(i) {
+            // Добавил все поля, которые могут потребоваться API
             const data = {
-    name: "Событие " + i,
-    description: "Тест",
-    start_date: new Date().toISOString()
-};
+                name: "Событие " + i,
+                description: "Тестовое описание " + i,
+                date: new Date().toISOString(),
+                latitude: 55.7887,   // Координаты Казани
+                longitude: 49.1221,
+                venue_id: 1,         // Ссылка на место проведения
+                is_free: true
+            };
 
             const res = await fetch(URL, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(data)
             });
+            
             if (!res.ok) {
-                // Попробуем прочитать текст ошибки от сервера
+                // Если ошибка, читаем, что именно хочет сервер
                 const errText = await res.text();
-                throw new Error(`Код ${res.status}: ${errText.substring(0, 50)}`);
+                throw new Error(`Код ${res.status}: ${errText.substring(0, 60)}`);
             }
         }
 
