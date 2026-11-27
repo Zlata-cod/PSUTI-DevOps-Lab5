@@ -9,7 +9,7 @@
         button { background: green; color: white; padding: 10px; width: 100%; border: none; cursor: pointer; }
         button:disabled { background: gray; }
         .result-box { margin-top: 20px; padding: 15px; background: #f0f0f0; display: none; }
-        #log { background: black; color: lime; padding: 10px; height: 150px; overflow-y: auto; margin-top: 15px; font-family: monospace; }
+        #log { background: black; color: lime; padding: 10px; height: 150px; overflow-y: auto; margin-top: 15px; font-family: monospace; white-space: pre-wrap; }
     </style>
 </head>
 <body>
@@ -36,32 +36,28 @@
     <script>
         const URL = '/api/v1/events'; 
 
-        // Вспомогательная функция для получения ID (артист или место)
-        async function fetchFirstId(endpoint) {
+        async function fetchList(endpoint) {
             try {
-                const res = await fetch(`/api/v1/${endpoint}?page_size=1`);
-                if (!res.ok) return null;
+                // Запрашиваем 5 элементов, чтобы точно был хотя бы один
+                const res = await fetch(`/api/v1/${endpoint}?page_size=5`);
+                if (!res.ok) throw new Error(`Статус ${res.status}`);
                 const json = await res.json();
-                return json.data && json.data.length > 0 ? json.data[0].id : null;
+                return json.data || [];
             } catch (e) {
-                return null;
+                return [];
             }
         }
 
         async function sendEvent(i, artistId, venueId) {
-            // Если не удалось получить ID, используем заглушку (UUID)
-            const finalArtistId = artistId || "00000000-0000-0000-0000-000000000000";
-            const finalVenueId = venueId || "00000000-0000-0000-0000-000000000000";
-
             const startDate = new Date();
-            const endDate = new Date(startDate.getTime() + 3600000); // +1 час
+            const endDate = new Date(startDate.getTime() + 3600000);
 
             const data = {
-                title: "Нагрузочное событие " + i,
-                description: "Описание события " + i,
-                artist_id: finalArtistId,
-                venue_id: finalVenueId,
-                genre_code: "concert", // Из допустимых списков
+                title: "Событие " + i,
+                description: "Описание " + i,
+                artist_id: artistId, // Берем реальный ID
+                venue_id: venueId,   // Берем реальный ID
+                genre_code: "concert", 
                 starts_at: startDate.toISOString(),
                 ends_at: endDate.toISOString(),
                 price_rub: 1000,
@@ -90,15 +86,21 @@
 
             btn.disabled = true;
             document.getElementById('results').style.display = 'none';
-            log.innerHTML = "Получаем ID артиста и места...<br>";
+            log.innerHTML = "Получаем данные артистов и мест...\n";
 
-            // 1. Получаем ID артиста и места один раз перед тестом
-            const artistId = await fetchFirstId('artists');
-            const venueId = await fetchFirstId('venues');
-            
-            log.innerHTML += `Артист ID: ${artistId || 'не найден (используем заглушку)'}<br>`;
-            log.innerHTML += `Место ID: ${venueId || 'не найден (используем заглушку)'}<br>`;
-            log.innerHTML += "Начали...<br>";
+            // Получаем массивы
+            const artists = await fetchList('artists');
+            const venues = await fetchList('venues');
+
+            if (artists.length === 0 || venues.length === 0) {
+                log.innerHTML += "<span style='color:red'>ОШИБКА: В базе нет артистов или мест!</span>\n";
+                log.innerHTML += `Найдено артистов: ${artists.length}, мест: ${venues.length}\n`;
+                btn.disabled = false;
+                return;
+            }
+
+            log.innerHTML += `Найдено артистов: ${artists.length}, мест: ${venues.length}\n`;
+            log.innerHTML += "Начали...\n";
 
             let ok = 0, err = 0, errsList = [];
             const startTime = performance.now();
@@ -108,14 +110,18 @@
                 let size = Math.min(batch, total - i);
 
                 for (let j = 0; j < size; j++) {
+                    // Берем случайного артиста и место из тех, что есть, чтобы не было дублей
+                    const randArtist = artists[Math.floor(Math.random() * artists.length)].id;
+                    const randVenue = venues[Math.floor(Math.random() * venues.length)].id;
+
                     promises.push(
-                        sendEvent(i + j, artistId, venueId)
+                        sendEvent(i + j, randArtist, randVenue)
                         .then(() => ok++)
                         .catch(e => { err++; errsList.push(e.message); })
                     );
                 }
                 await Promise.all(promises);
-                log.innerHTML += `Отправлено: ${i + size} из ${total}<br>`;
+                log.innerHTML += `Отправлено: ${i + size} из ${total}\n`;
                 log.scrollTop = log.scrollHeight;
             }
 
@@ -128,7 +134,7 @@
             document.getElementById('errors').innerText = err;
 
             if (err > 0) {
-                document.getElementById('errorList').innerText = "Примеры ошибок: " + errsList.slice(0, 2).join(' | ');
+                document.getElementById('errorList').innerText = "Ошибки: " + errsList.slice(0, 1).join(' | ');
             }
 
             document.getElementById('results').style.display = 'block';
